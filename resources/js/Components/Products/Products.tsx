@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type { ListApi, ProductModel } from "../../app.types";
 import productListApi from "../../api/productListApi";
+import productDeleteApi from "../../api/productDeleteApi";
 import ProductCreateForm from "./ProductCreateForm";
 
 export default function ProductsTwoCols() {
@@ -8,12 +9,49 @@ export default function ProductsTwoCols() {
     const [data, setData] = useState<ListApi<ProductModel> | "error">();
 
     useEffect(() => {
-        (async () => {
-            const resp = await productListApi();
-            if ("error" in resp) return setData("error");
-            setData(resp);
-        })();
+        fetchProducts();
     }, []);
+
+    const fetchProducts = async () => {
+        const resp = await productListApi();
+        if ("error" in resp) return setData("error");
+        setData(resp);
+    };
+
+    const handleDeleteProduct = async (productId: number) => {
+        // Confirmação antes de excluir
+        if (!confirm("Tem certeza que deseja excluir este produto?")) {
+            return;
+        }
+        
+        const result = await productDeleteApi(productId);
+        if ("error" in result) {
+            alert("Erro ao excluir produto: " + result.error);
+            return;
+        }
+        
+        // Remove o produto do estado local
+        setData((prevData) => {
+            if (!prevData || prevData === "error") return prevData;
+            return {
+                ...prevData,
+                rows: prevData.rows.filter(p => p.id !== productId),
+                count: prevData.count - 1
+            };
+        });
+    };
+
+    const handleCreateProduct = (newProduct: ProductModel) => {
+        // Adiciona o novo produto ao estado local
+        setData((prevData) => {
+            if (!prevData || prevData === "error") return prevData;
+            return {
+                ...prevData,
+                rows: [newProduct, ...prevData.rows],
+                count: prevData.count + 1
+            };
+        });
+    };
 
     const formatPrice = (ptt: number) =>
         (ptt / 1000).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -37,7 +75,7 @@ export default function ProductsTwoCols() {
 
     return (
         <div className="row g-4">
-            <ProductCreateForm />
+            <ProductCreateForm onCreate={handleCreateProduct} />
 
             <div className="col-12 col-lg-8">
                 {data.rows.length === 0 ? (
@@ -64,7 +102,11 @@ export default function ProductsTwoCols() {
                                     <div className="card-footer bg-white border-0 pt-0">
                                         <div className="d-flex justify-content-between align-items-center">
                                             <span className="badge rounded-pill text-bg-primary">#{p.id}</span>
-                                            <button type="button" className="btn btn-sm btn-outline-danger">
+                                            <button 
+                                                type="button" 
+                                                className="btn btn-sm btn-outline-danger"
+                                                onClick={() => handleDeleteProduct(p.id)}
+                                            >
                                                 Excluir
                                             </button>
                                         </div>

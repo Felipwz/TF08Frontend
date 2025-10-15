@@ -80,7 +80,7 @@ services:
     ports:
       - "8080:80"
     volumes:
-      - ./public:/var/www/public
+      - public-aula08-volume:/var/www/public
     depends_on:
       - nodeweb-container
     networks:

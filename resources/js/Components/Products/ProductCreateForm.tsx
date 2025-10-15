@@ -1,11 +1,13 @@
 import { useState, FormEvent } from "react";
 import { ProductCreateFormProps } from "./Products.types";
+import productCreateApi from "../../api/productCreateApi";
 
 export default function ProductCreateForm({ onCreate }: ProductCreateFormProps) {
 
     const [name, setName] = useState("");
     const [price, setPrice] = useState(""); // texto que aceita vírgula/ponto
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
+    const [isLoading, setIsLoading] = useState(false);
 
     const changePriceHandler = (event: React.ChangeEvent<HTMLInputElement>) => {
         setPrice(event.target.value)
@@ -15,9 +17,46 @@ export default function ProductCreateForm({ onCreate }: ProductCreateFormProps) 
         setName(event.target.value);
     }
 
-    const onCreateHandler = (event: React.FormEvent<HTMLFormElement>) => {
+    const onCreateHandler = async (event: React.FormEvent<HTMLFormElement>) => {
         event.preventDefault();
-        console.log(name, parsePriceToThousand(price));
+        setIsLoading(true);
+        setErrorMsg(null);
+        
+        const priceTimesThousand = parsePriceToThousand(price);
+        
+        if (!name.trim()) {
+            setErrorMsg("Nome é obrigatório");
+            setIsLoading(false);
+            return;
+        }
+        
+        if (!priceTimesThousand) {
+            setErrorMsg("Preço inválido");
+            setIsLoading(false);
+            return;
+        }
+        
+        const result = await productCreateApi({
+            name: name.trim(),
+            price_times_thousand: priceTimesThousand
+        });
+        
+        setIsLoading(false);
+        
+        if ("error" in result) {
+            setErrorMsg("Erro ao criar produto: " + result.error);
+            return;
+        }
+        
+        // Limpa os campos e erro
+        setName("");
+        setPrice("");
+        setErrorMsg(null);
+        
+        // Chama a função onCreate se foi passada
+        if (onCreate) {
+            onCreate(result);
+        }
     };
 
     // Converte string "12,34" / "12.34" para price_times_thousand (int)
@@ -71,9 +110,18 @@ export default function ProductCreateForm({ onCreate }: ProductCreateFormProps) 
                             </div>
                         </div>
 
-                        <button type="submit" className="btn btn-primary">
-                            <i className="fa-solid fa-plus me-2" aria-hidden="true"></i>
-                            Cadastrar
+                        <button type="submit" className="btn btn-primary" disabled={isLoading}>
+                            {isLoading ? (
+                                <>
+                                    <span className="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span>
+                                    Cadastrando...
+                                </>
+                            ) : (
+                                <>
+                                    <i className="fa-solid fa-plus me-2" aria-hidden="true"></i>
+                                    Cadastrar
+                                </>
+                            )}
                         </button>
                     </form>
                 </div>
